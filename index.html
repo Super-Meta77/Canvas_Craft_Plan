@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Canvas Craft systems tour</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly plant tour given by a partner who knows the floor; plain words, a little cheeky.
+   IDEA: each system is a can production line; orders are cans riding conveyors between machines.
+   PICTURE: a live, animated line per system, with jams, duplicates, retries and a running cost meter.
+   COLOUR and TYPE: printing-ink world: key black ink, cyan for healthy flow, magenta for trouble, process yellow highlights on white; Archivo + Inter.
+   LAYOUT: Black Friday strip, title, tabs + the live line as the hero, scoreboard, then explainers, comparison, plan, next step. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1013);--ink:light-dark(#15171b,#eceef1);--soft:light-dark(#5b6068,#a3a9b2);
+--panel:light-dark(#f3f4f6,#171a1f);--line:light-dark(#d9dce1,#2a2f37);
+--cyan:#00a3e0;--mag:#e6007e;--yel:#ffd400;--key:#15171b;
+--machine:light-dark(#ffffff,#1d2128);--belt:light-dark(#c9cdd3,#39404a);--belt2:light-dark(#9aa0a8,#596270)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,52px);font-weight:800}h2{font-size:clamp(26px,3.4vw,36px);font-weight:800}h3{font-size:20px;font-weight:700}
+a{color:inherit}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.scroll{overflow-x:auto}html{scroll-padding-top:72px;scroll-behavior:smooth}
+.sale{background:var(--key);color:#fff;padding:10px max(5vw,16px);display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;justify-content:center;font-size:15px}
+.sale b{background:var(--yel);color:var(--key);padding:2px 10px;border-radius:4px;font-family:Archivo;font-weight:800}
+.sale .cd{font-variant-numeric:tabular-nums;color:var(--yel);font-weight:600;white-space:nowrap}
+.sale .tag{position:relative;display:inline-block;transform:rotate(-2deg)}
+nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:18px;align-items:center;padding:10px max(5vw,16px);flex-wrap:wrap}
+nav .brand{font-family:Archivo;font-weight:800;margin-right:auto;display:flex;gap:8px;align-items:center}
+.inks{display:inline-flex;gap:3px}.inks i{width:10px;height:10px;border-radius:50%;display:block}
+nav a{text-decoration:none;font-size:14px;color:var(--soft);padding:8px 2px}nav a:hover{color:var(--ink)}
+.lede{max-width:70ch;color:var(--soft);font-size:17px;margin:14px 0 22px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.tab{font:600 15px Inter;min-height:44px;padding:10px 16px;border-radius:999px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.tab[aria-selected=true]{background:var(--key);border-color:var(--key);color:#fff}
+:root[data-theme=dark] .tab[aria-selected=true]{background:#fff;color:var(--key);border-color:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme]) .tab[aria-selected=true]{background:#fff;color:var(--key);border-color:#fff}}
+.tab:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.floor{background:var(--panel);border-radius:18px;padding:14px;border:1px solid var(--line)}
+.floorhead{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:4px 6px 10px}
+.floorhead h3{margin-right:auto}
+.ctrl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--soft)}
+.btn{font:600 14px Inter;min-height:44px;padding:8px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.btn.on{border-color:var(--mag);color:var(--mag)}
+input[type=range]{width:150px;accent-color:var(--cyan);height:44px}
+.svgbox{overflow-x:auto;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+.svgbox svg{display:block;width:100%;min-width:760px;height:auto}
+.ticker{font-size:14px;color:var(--soft);padding:10px 6px 2px;min-height:2.2em}
+.ticker span{color:var(--ink);font-weight:500}
+.score{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+.stat{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.stat .n{font:800 clamp(24px,3vw,32px)/1 Archivo;font-variant-numeric:tabular-nums}
+.stat .l{font-size:13px;color:var(--soft);margin-top:6px}
+.stat.bad .n{color:var(--mag)}.stat.good .n{color:var(--cyan)}
+.explain{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,.9fr);gap:18px;margin-top:18px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h3{margin-bottom:8px}.card p{margin:0 0 8px}.card ul{margin:0;padding-left:20px}.card li{margin-bottom:6px}
+.cost .row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:15px}
+.cost .row b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.cost .big{font:800 30px Archivo;margin:8px 0 2px}
+.note{font-size:13px;color:var(--soft)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--soft);padding:8px 6px 0}
+.legend i{display:inline-block;width:10px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:Archivo;font-size:15px}td:first-child{font-weight:600}
+td.mine{background:color-mix(in srgb,var(--cyan) 9%,transparent)}
+.band.ink{background:var(--key);color:#fff}.band.ink .lede{color:#c3c8cf}
+.phases{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:22px}
+.ph{border-top:6px solid var(--cyan);background:var(--panel);border-radius:10px;padding:14px}
+.ph.alt{border-top-color:var(--mag)}.ph.y{border-top-color:var(--yel)}
+.ph .d{font-size:13px;color:var(--soft);white-space:nowrap}.ph h3{font-size:17px;margin:6px 0}.ph p{margin:0;font-size:14px}
+.cta{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:center}
+.cta ol{margin:0;padding-left:22px}.cta li{margin-bottom:8px}
+footer{padding:24px max(5vw,16px);font-size:13px;color:var(--soft);border-top:1px solid var(--line)}
+@media(max-width:900px){.explain,.cta{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}nav a{display:none}}
+@keyframes belt{to{stroke-dashoffset:-28}}
+.beltmove{animation:belt 1s linear infinite}.paused .beltmove{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.beltmove{animation:none}html{scroll-behavior:auto}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<div class="sale" role="note">
+  <span class="tag"><b>Black Friday sale</b></span>
+  <span>100% off duplicate invoices. Forever. Plus a discount on the audit if we start by Cyber Monday.</span>
+  <span class="cd" id="cd">Ends in …</span>
+</div>
+
+<nav><div class="wrap">
+  <span class="brand"><span class="inks" aria-hidden="true"><i style="background:var(--cyan)"></i><i style="background:var(--mag)"></i><i style="background:var(--yel)"></i><i style="background:var(--ink)"></i></span>A systems tour for Canvas Craft</span>
+  <a href="#lines">Live lines</a><a href="#compare">Compare</a><a href="#plan">The plan</a><a href="#next">Next step</a>
+</div></nav>
+
+<section class="band" id="lines"><div class="wrap">
+  <h1>Follow an order down three production lines</h1>
+  <p class="lede">Every can on these belts is one of your orders. Watch where it goes today, where it would go in the current plan, and where it goes in the system I've designed. Flip on “bad day” to see what happens when QuickBooks has a hiccup.</p>
+
+  <div class="tabs" role="tablist" aria-label="Choose a system">
+    <button class="tab" role="tab" id="t-today" data-s="today">1. Today</button>
+    <button class="tab" role="tab" id="t-plan" data-s="plan">2. The current plan</button>
+    <button class="tab" role="tab" id="t-proposal" data-s="proposal">3. My design</button>
+  </div>
+
+  <div class="floor" id="floor">
+    <div class="floorhead">
+      <h3 id="lineTitle">Line 1</h3>
+      <div class="ctrl">
+        <button class="btn" id="play" aria-pressed="true">Pause</button>
+        <button class="btn" id="bad" aria-pressed="false">Bad day: off</button>
+        <label for="vol">Volume <b id="volv">1×</b></label>
+        <input type="range" id="vol" min="1" max="4" step="0.5" value="1">
+        <button class="btn" id="reset">Reset</button>
+      </div>
+    </div>
+    <div class="svgbox"><svg id="svg" viewBox="0 0 1000 440" role="img" aria-labelledby="lineTitle"></svg></div>
+    <div class="legend">
+      <span><i style="background:var(--cyan)"></i>Healthy order</span>
+      <span><i style="background:var(--mag)"></i>Duplicate</span>
+      <span><i style="background:#9aa0a8"></i>Stuck or missing</span>
+      <span><i style="background:var(--yel)"></i>Invoice # and payment status coming back</span>
+    </div>
+    <div class="ticker" id="ticker" aria-live="polite">Starting the line…</div>
+    <div class="score" id="score"></div>
+  </div>
+  <p class="note">A simulation for illustration: breakdowns and bad days are sped up so you can see a month of trouble in a minute. Prices are public list prices in USD, November 2026.</p>
+
+  <div class="explain">
+    <div class="card"><h3 id="exTitle"></h3><p id="exHow"></p></div>
+    <div class="card"><h3 id="exListT">What to watch for</h3><ul id="exList"></ul></div>
+    <div class="card cost"><h3>Glue cost per month</h3><div class="big" id="costBig"></div><div id="costRows"></div><p class="note" id="costNote"></p></div>
+  </div>
+</div></section>
+
+<section class="band" id="compare" style="background:var(--panel)"><div class="wrap">
+  <h2>Side by side</h2>
+  <p class="lede">Same orders, same team, three very different nights of sleep for your accountant.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Question</th><th>Today</th><th>The current plan</th><th>My design</th></tr></thead>
+    <tbody>
+      <tr><td>Where does your team work?</td><td>Airtable, with ClickUp still in the loop</td><td>Airtable</td><td class="mine">Airtable, unchanged</td></tr>
+      <tr><td>How does QuickBooks get fed?</td><td>Retool copies from ClickUp</td><td>Retool, adapted to read Airtable</td><td class="mine">A small hub you own, checking every record</td></tr>
+      <tr><td>Protection from duplicates</td><td>None</td><td>None</td><td class="mine">ID map, one-time safety tags, nightly check</td></tr>
+      <tr><td>When something breaks</td><td>Found by accounting, often at month-end</td><td>Same</td><td class="mine">Automatic retries, then a “Sync issues” row your team can retry</td></tr>
+      <tr><td>Cost as you grow</td><td>Zapier meter plus Retool fees</td><td>Retool fees, per-login portal, Zapier for new needs</td><td class="mine">About $130 a month, nearly flat</td></tr>
+      <tr><td>Who understands it?</td><td>Nobody (the builder left)</td><td>Still nobody</td><td class="mine">Documented, in your accounts, any good developer can take over</td></tr>
+      <tr><td>Ready for inventory?</td><td>No</td><td>Inside Airtable, against its size limits</td><td class="mine">A proper stock ledger behind Airtable</td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<section class="band" id="plan"><div class="wrap">
+  <h2>How we get from line 1 to line 3</h2>
+  <p class="lede">Built around your Feb 1 portal launch and away from month-end close. The portal feed only reads from QuickBooks, so it can go live before the big switch.</p>
+  <div class="phases">
+    <div class="ph"><span class="d">Nov 30 – Dec 12</span><h3>Open the mystery box</h3><p>Map Retool, check QuickBooks for missing data, fix the worst repeat offenders.</p></div>
+    <div class="ph"><span class="d">Dec 7 – Dec 19</span><h3>Draw the map</h3><p>Field mapping, tax and dunnage rules, matching plan. You sign the blueprint.</p></div>
+    <div class="ph"><span class="d">Dec 14 – Jan 23</span><h3>Build the backbone</h3><p>The hub, tested against a practice copy of QuickBooks.</p></div>
+    <div class="ph y"><span class="d">Jan 4 – Jan 29</span><h3>Feed the portal</h3><p>Invoice numbers and payment status in Airtable for Feb 1.</p></div>
+    <div class="ph"><span class="d">Jan 11 – Feb 6</span><h3>Dress rehearsal</h3><p>Match existing records, run side by side with Retool until they agree.</p></div>
+    <div class="ph alt"><span class="d">Feb 8 – Feb 27</span><h3>Switch-over and retirement party</h3><p>Go live after January close. Retool, ClickUp and the Zapier bridge retire.</p></div>
+  </div>
+</div></section>
+
+<section class="band ink" id="next"><div class="wrap cta">
+  <div>
+    <h2>Next step: open the mystery box</h2>
+    <p class="lede">Approve Phase 0 and Phase 1 and, in about two weeks, you'll have a plain-English map of Retool, a health check on your QuickBooks data, and a blueprint you can hold me to.</p>
+  </div>
+  <ol>
+    <li>Retool admin access</li>
+    <li>Your Airtable bases</li>
+    <li>ClickUp, and view access to Zapier</li>
+    <li>A QuickBooks login, plus a contact in accounting</li>
+  </ol>
+</div></section>
+
+<footer>Prepared for Victoria and the Canvas Craft team · Confidential, covered by our NDA · November 2026 · The full written plan is in “Systems That Can Keep Up”.</footer>
+
+<script>
+{
+const NS='http://www.w3.org/2000/svg';
+const svg=document.getElementById('svg');
+const el=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+const col={ok:'#00a3e0',dup:'#e6007e',stuck:'#9aa0a8',back:'#ffd400'};
+
+/* ---------- three systems ---------- */
+const S={
+today:{title:'Line 1 · Today',
+ exTitle:'Today: one mystery box doing two jobs',
+ exHow:'Customers order in the Retool portal. Orders land in ClickUp, and a Retool workflow copies them into QuickBooks. A Zapier bridge copies portal orders into Airtable, where your team now works.',
+ list:['When Retool jams, the portal and the QuickBooks feed stop together (about twice a week).','Orders your team creates in Airtable have no road to QuickBooks. Watch them pile up.','On a bad day, a retry can create a second invoice.','The Zapier meter ticks on every step.'],
+ nodes:{cust:[90,110,140,'Customers','place orders'],portal:[290,110,160,'Retool portal','mystery box, part 1',1],clickup:[500,110,150,'ClickUp','old order list'],
+  wf:[710,110,170,'Retool workflow','mystery box, part 2',1],qbo:[905,215,150,'QuickBooks','your books',0,96],zap:[290,285,160,'Zapier bridge','meter running'],
+  air:[560,345,200,'Airtable','Sales · Production',0,70],gap:[840,345,150,'No road','to QuickBooks',2]},
+ routes:{a:['cust','portal','clickup','wf',[905,110],'qbo'],z:['portal','zap',[290,345],'air'],s:['air','gap'],d:['wf',[905,110],'qbo']},
+ spawn:[['a',1.7],['s',3.6]],breaks:['portal','wf']},
+plan:{title:'Line 2 · The current plan',
+ exTitle:'The plan: Airtable for everything',
+ exHow:'Everything moves into Airtable, including the new portal and the inventory system. Retool gets adapted to send Airtable data to QuickBooks, and Zapier fills new gaps as they appear.',
+ list:['Right direction: one home for your team. But the mystery box stays in the middle of your accounting.','Airtable bases hold about 125,000 records each on the Business plan. Watch the gauge fill as orders and stock moves pile in.','Still no memory of what matches what, so duplicates can sneak in.','The portal is priced per login, and Zapier per step.'],
+ nodes:{team:[90,110,140,'Your team','creates orders'],air:[330,110,190,'Airtable','everything lives here',0,90],rt:[600,110,170,'Retool, adapted','still a mystery box',1],
+  qbo:[870,110,150,'QuickBooks','your books',0,80],cust:[90,320,140,'Customers','log in'],pa:[330,320,190,'Airtable portal','$ per login'],
+  zap:[600,320,170,'Zapier','for each new need'],inv:[870,320,150,'Inventory','in Airtable too']},
+ routes:{a:['team','air','rt','qbo'],c:['cust','pa','air'],i:['air',[455,110],[455,320],'zap','inv'],d:['rt','qbo']},
+ spawn:[['a',1.8],['c',2.6]],breaks:['rt']},
+proposal:{title:'Line 3 · My design',
+ exTitle:'My design: keep Airtable, replace the glue',
+ exHow:'Your team and customers stay in Airtable. A small hub that you own hears every change, checks it against its ID map, and sends it to QuickBooks with a one-time safety tag. Invoice numbers and payment status flow back on the yellow belt.',
+ list:['Repeated triggers are recognized and skipped: duplicates have nowhere to hide.','If QuickBooks naps, the hub retries on its own. If it still fails, a row lands in “Sync issues” and your team clicks Retry.','A nightly check compares totals between Airtable and QuickBooks.','Your code, your cloud account, fully documented.'],
+ nodes:{team:[90,100,140,'Your team','in Airtable'],cust:[90,260,140,'Customers','Airtable portal'],listen:[330,185,130,'Listen','hears changes'],
+  check:[475,185,140,'Check','ID map: seen it?'],send:[620,185,130,'Send','with safety tag'],qbo:[870,185,150,'QuickBooks','your books',0,96],
+  issues:[620,345,170,'Sync issues','team clicks Retry',0,48],back:[400,405,250,'Airtable + portal','invoice # · Paid',0,44]},
+ routes:{a:['team',[200,100],[200,185],'listen','check','send','qbo'],c:['cust',[200,260],[200,185],'listen','check','send','qbo'],
+  r:['send',[620,118],[700,118],[700,185],'send'],x:['send','issues'],y:['issues',[745,345],[745,185],'qbo'],b:['qbo',[870,405],'back'],g:['listen','check'],s2:['send','qbo']},
+ spawn:[['a',1.7],['c',2.7]],breaks:[]}
+};
+
+let sysKey='today',sys,cans=[],stats,clock=0,playing=true,bad=false,vol=1,spawnT={},nextBreak=0,pile=0,records=0,ledger=[];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const P=id=>{if(Array.isArray(id))return{x:id[0],y:id[1]};const n=sys.nodes[id];return{x:n[0],y:n[1]}};
+
+function draw(){
+  svg.innerHTML='';
+  const g0=el('g',{},svg);
+  if(sysKey==='proposal'){
+    el('rect',{x:250,y:40,width:460,height:258,rx:18,fill:'none',stroke:col.ok,'stroke-width':2,'stroke-dasharray':'8 6'},g0);
+    const t=el('text',{x:268,y:66,'font-family':'Archivo, Inter, Arial, sans-serif','font-weight':800,'font-size':15,fill:col.ok},g0);t.textContent='Integration hub · yours';
+  }
+  // belts
+  for(const k in sys.routes){
+    if(k==='d'||k==='g'||k==='s2')continue;
+    const pts=sys.routes[k].map(P).map(p=>p.x+','+p.y).join(' ');
+    const back=k==='b',retry=k==='r'||k==='x'||k==='y',dead=k==='s';
+    el('polyline',{points:pts,fill:'none',stroke:back?'#ffd400':'var(--belt)','stroke-width':12,'stroke-linejoin':'round','stroke-linecap':'round',opacity:back?.55:1},g0);
+    el('polyline',{points:pts,fill:'none',stroke:dead?'#e6007e':retry?'#e6007e':'var(--belt2)','stroke-width':2,'stroke-dasharray':'6 8','stroke-linejoin':'round',class:'beltmove'},g0);
+  }
+  sys.canLayer=el('g',{},svg);
+  // machines
+  sys.el={};
+  for(const id in sys.nodes){
+    const [x,y,w,t,s,kind,h0]=sys.nodes[id],h=h0||62;
+    const g=el('g',{},svg);
+    if(kind!==2)el('rect',{x:x-w/2+8,y:y-h/2+6,width:w,height:h,rx:10,fill:'#000',opacity:.08},g);
+    el('rect',{x:x-w/2+14,y:y-h/2-8,width:w-28,height:10,rx:3,fill:kind===1?'#e6007e':'var(--belt2)',opacity:kind===1?.85:.6},g);
+    const body=el('rect',{x:x-w/2,y:y-h/2,width:w,height:h,rx:10,fill:'var(--machine)',stroke:kind===2?'#e6007e':'var(--ink)','stroke-width':kind===2?2:1.5,'stroke-dasharray':kind===2?'6 5':'none'},g);
+    const lamp=el('circle',{cx:x+w/2-12,cy:y-h/2+12,r:5,fill:kind===2?'#e6007e':'#2fbf71'},g);
+    const tt=el('text',{x:x,y:y-(s?6:-5),'text-anchor':'middle','font-family':'Archivo, Inter, Arial, sans-serif','font-weight':700,'font-size':16,fill:'var(--ink)'},g);tt.textContent=t;
+    if(s){const ss=el('text',{x:x,y:y+15,'text-anchor':'middle','font-size':12.5,fill:'var(--soft)','font-family':'Inter, Arial, sans-serif'},g);ss.textContent=s}
+    const flag=el('text',{x:x,y:y-h/2-16,'text-anchor':'middle','font-size':13,'font-weight':700,fill:'#e6007e','font-family':'Inter, Arial, sans-serif',opacity:0},g);
+    sys.el[id]={body,lamp,flag,x,y,w,h};
+  }
+  if(sysKey==='plan'){
+    const n=sys.el.air;
+    el('rect',{x:n.x-80,y:n.y+20,width:160,height:9,rx:4,fill:'var(--line)'},svg);
+    sys.gauge=el('rect',{x:n.x-80,y:n.y+20,width:0,height:9,rx:4,fill:col.ok},svg);
+    sys.gaugeT=el('text',{x:n.x-14,y:n.y+72,'text-anchor':'end','font-size':12.5,fill:'var(--soft)','font-family':'Inter, Arial, sans-serif'},svg);
+  }
+  sys.stamp=el('text',{x:475,y:128,'text-anchor':'middle','font-size':13,'font-weight':700,fill:'#e6007e','font-family':'Inter, Arial, sans-serif',opacity:0},svg);
+}
+
+function canEl(c){
+  const g=el('g',{},sys.canLayer);
+  c.body=el('rect',{x:-8,y:-12,width:16,height:24,rx:3.5,fill:c.color,stroke:'rgba(0,0,0,.25)'},g);
+  el('ellipse',{cx:0,cy:-12,rx:8,ry:2.8,fill:'#fff',opacity:.6},g);
+  el('rect',{x:-8,y:-4,width:16,height:5,fill:'#fff',opacity:.35},g);
+  return g;
+}
+function spawn(route,opt={}){
+  const pts=sys.routes[route];
+  const c={route,pts,i:1,p:P(pts[0]),wait:0,color:col.ok,tries:0,alive:true,...opt};
+  if(opt.color)c.color=opt.color;
+  c.g=canEl(c);cans.push(c);place(c);return c;
+}
+const place=c=>c.g.setAttribute('transform',`translate(${c.p.x},${c.p.y})`);
+const kill=c=>{c.alive=false;c.g.remove()};
+function setColor(c,k){c.color=col[k];c.body.setAttribute('fill',c.color)}
+
+let tick=[];
+function say(msg,bad){if(tick[0]&&tick[0].includes(msg))return;tick.unshift((bad?'<span style="color:#e6007e">':'<span>')+msg+'</span>');tick=tick.slice(0,2);document.getElementById('ticker').innerHTML=tick.join(' &nbsp;·&nbsp; ')}
+
+function flash(id,txt,on){const n=sys.el[id];if(!n)return;n.flag.textContent=txt;n.flag.setAttribute('opacity',on?1:0);n.body.setAttribute('stroke',on?'#e6007e':'var(--ink)');n.lamp.setAttribute('fill',on?'#e6007e':'#2fbf71')}
+
+/* arrive at a node: return 'go' | 'hold' | 'end' */
+function arrive(c,id){
+  const k=sysKey,broken=sys.broken&&sys.broken[id]>clock;
+  if(broken)return'hold';
+  if(k==='today'){
+    if(id==='portal'&&c.route==='a'){spawn('z',{});stats.orders++}
+    if(id==='zap'){stats.tasks+=3}
+    if(id==='wf'&&bad&&!c.dup&&Math.random()<.3){const d=spawn('d',{dup:true});setColor(d,'dup');say('Retool timed out and retried: QuickBooks got the same invoice twice.',1)}
+    if(id==='qbo'){c.dup?stats.dups++:stats.ok++;fade(c);return'end'}
+    if(id==='air'&&c.route==='z'){fade(c);return'end'}
+    if(id==='gap'){stats.orders++;stats.missing++;setColor(c,'stuck');const k2=pile++;if(k2>=24){kill(c);return'end'}c.p={x:sys.el.gap.x-60+(k2%8)*17,y:sys.el.gap.y-50-Math.floor(k2/8)*26};place(c);if(k2%4===0)say('An Airtable order has no way into QuickBooks. Somebody will have to type it in.',1);return'end'}
+  }
+  if(k==='plan'){
+    if(id==='pa'){stats.orders++;stats.tolls++}
+    if(id==='team'){stats.orders++}
+    if(id==='air'){records+=1800*vol;if(c.route==='a'&&Math.random()<.35)spawn('i',{});if(records>125000){c.wait=.9;flash('air','Base nearly full',1)}}
+    if(id==='zap'){stats.tasks+=3}
+    if(id==='inv'){if(bad&&Math.random()<.25){setColor(c,'dup');stats.clash++;say('Two stock updates hit at once. One quietly overwrote the other.',1)}fade(c);return'end'}
+    if(id==='rt'&&bad&&!c.dup&&Math.random()<.3){const d=spawn('d',{dup:true});setColor(d,'dup');say('Retry without memory: a duplicate invoice slipped through.',1)}
+    if(id==='qbo'){c.dup?stats.dups++:stats.ok++;fade(c);return'end'}
+  }
+  if(k==='proposal'){
+    if(id==='listen'&&!c.ghost){stats.orders++;if(Math.random()<.12){const gh=spawn('g',{ghost:true});gh.g.setAttribute('opacity',.55)}}
+    if(id==='check'&&c.ghost){stats.blocked++;sys.stamp.textContent='Seen it already: skipped';sys.stamp.setAttribute('opacity',1);setTimeout(()=>sys.stamp.setAttribute('opacity',0),900);say('Same change arrived twice. The ID map recognized it, so nothing was duplicated.');fade(c);return'end'}
+    if(id==='send'&&!c.done){
+      if(bad&&c.tries<3&&Math.random()<(c.tries===0?.45:.35)){c.tries++;stats.retries++;divert(c,'r');if(c.tries===1)say('QuickBooks is napping. The hub waits and tries again.');return'go'}
+      if(bad&&c.tries>=3){divert(c,'x');return'go'}
+      if(c.route==='r'){divert(c,'s2');return'go'}
+    }
+    if(id==='issues'){stats.issues++;flash('issues','Needs a human',1);say('Still failing after 3 tries: it landed in “Sync issues”. Your team clicks Retry.',1);c.wait=2.2;c.after=()=>{flash('issues','',0);c.done=true;divert(c,'y');c.div=false};return'wait'}
+    if(id==='qbo'){stats.ok++;fade(c);const b=spawn('b',{});setColor(b,'back');return'end'}
+    if(id==='back'){stats.back++;fade(c);return'end'}
+  }
+  return'go';
+}
+function divert(c,route){c.route=route;c.pts=sys.routes[route];c.i=1;c.div=true}
+function advance(c){c.i++;if(c.i>=c.pts.length&&c.alive&&c.fading==null)fade(c)}
+function after(c,id,r){if(r==='end'||r==='wait')return;if(c.div){c.div=false;return}advance(c)}
+function fade(c){c.fading=.5}
+
+function step(dt){
+  clock+=dt;
+  const rate=.6+.4*vol;
+  for(const [r,every] of sys.spawn){spawnT[r]=(spawnT[r]||0)+dt*rate;if(spawnT[r]>=every){spawnT[r]=0;spawn(r)}}
+  // breakdowns
+  if(sys.breaks.length&&clock>nextBreak){
+    const dur=3.6;sys.broken=sys.broken||{};for(const b of sys.breaks){sys.broken[b]=clock+dur;flash(b,'Jammed · patching…',1)}
+    stats.fires++;say(sysKey==='today'?'Retool jammed. Portal and QuickBooks feed both stopped.':'Retool jammed again. Accounting waits.',1);
+    setTimeout(()=>{for(const b of sys.breaks)flash(b,'',0)},dur*1000/(playing?1:1));
+    nextBreak=clock+(sysKey==='today'?9:13)+Math.random()*5;
+  }
+  if(sysKey==='proposal'&&Math.floor(clock/22)!==Math.floor((clock-dt)/22))say('Nightly check: Airtable and QuickBooks totals match.');
+  const speed=150;
+  for(const c of cans){
+    if(!c.alive)continue;
+    if(c.fading!=null){c.fading-=dt;c.g.setAttribute('opacity',Math.max(0,c.fading*2));if(c.fading<=0)kill(c);continue}
+    if(c.wait>0){c.wait-=dt;if(c.wait<=0&&c.after){const f=c.after;c.after=null;f()}continue}
+    if(c.held){const id=c.held;if(sys.broken&&sys.broken[id]>clock)continue;c.held=null;sys.q[id]=0;const n=sys.el[id];c.p={x:n.x,y:n.y};place(c);after(c,id,arrive(c,id));continue}
+    const tgtId=c.pts[c.i];const t=P(tgtId);
+    const dx=t.x-c.p.x,dy=t.y-c.p.y,d=Math.hypot(dx,dy),mv=speed*dt;
+    if(d<=mv){c.p={x:t.x,y:t.y};place(c);
+      if(typeof tgtId==='string'){const r=arrive(c,tgtId);if(r==='hold'){c.held=tgtId;const n=sys.el[tgtId];const q=(sys.q[tgtId]=(sys.q[tgtId]||0)+1);c.p={x:n.x-n.w/2-14-(q-1)*18,y:n.y};place(c);continue}after(c,tgtId,r)}
+      else advance(c);
+    }else{c.p={x:c.p.x+dx/d*mv,y:c.p.y+dy/d*mv};place(c)}
+  }
+  cans=cans.filter(c=>c.alive);
+  if(sysKey==='plan'&&sys.gauge){const f=Math.min(1,records/125000);sys.gauge.setAttribute('width',160*f);sys.gauge.setAttribute('fill',f>.85?'#e6007e':f>.6?'#ffd400':col.ok);sys.gaugeT.textContent=`Base size: ${Math.round(Math.min(records,125000)).toLocaleString()} / 125,000 records`}
+}
+
+/* ---------- scoreboard + cost ---------- */
+const fmt=n=>'$'+Math.round(n).toLocaleString();
+function zapier(g){const t=240000*g;if(t<=100000)return 599;if(t<=200000)return 999;if(t<=500000)return 1799;return null}
+function renderScore(){
+  const s=stats,k=sysKey;let items;
+  if(k==='today')items=[[s.orders,'Orders in',''],[s.ok,'In QuickBooks correctly','good'],[s.dups,'Duplicate invoices','bad'],[s.missing,'Missing from QuickBooks','bad'],[s.fires,'Fires to put out','bad'],[s.tasks.toLocaleString(),'Zapier tasks used','']];
+  if(k==='plan')items=[[s.orders,'Orders in',''],[s.ok,'In QuickBooks correctly','good'],[s.dups,'Duplicate invoices','bad'],[s.clash,'Stock counts overwritten','bad'],[s.fires,'Fires to put out','bad'],[s.tolls,'Portal logins billed','']];
+  if(k==='proposal')items=[[s.orders,'Orders in',''],[s.ok,'In QuickBooks correctly','good'],[0,'Duplicate invoices','good'],[s.blocked,'Duplicates blocked','good'],[s.retries,'Automatic retries',''],[s.issues,'Handed to your team','']];
+  document.getElementById('score').innerHTML=items.map(([n,l,c])=>`<div class="stat ${c}"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('');
+}
+function renderCost(){
+  const g=vol,k=sysKey,z=zapier(g);let rows,big,note;
+  const zs=z?fmt(z):'over $1,799';
+  if(k==='today'){big=(z?fmt(z):'$1,799+')+' + Retool';rows=[['Zapier bridge (~'+(240*g)+'K tasks)',zs],['Retool: per builder, per user, per run','your bill'],['ClickUp seats','your bill'],['Firefighting, about 2× a week','ouch']];note='Assumes about three steps per Zap, as in the written plan. Zapier Team plan, annual billing.'}
+  if(k==='plan'){const portal=Math.round(1000*g);big=fmt(portal)+' + Retool';rows=[['Airtable Portals (~'+(100*g)+' logins)','~'+fmt(portal)],['Retool kept for one job','your bill'],['Zapier for each new need','grows'],['Bigger Airtable plan when bases fill','later']];note='Airtable Portals on Business start at $150 a month for 15 guests; bulk discounts exist.'}
+  if(k==='proposal'){const hub=130+15*(g-1);big='~'+fmt(hub);rows=[['Hosting + database + staging','~$100'],['Error monitoring and heartbeats','~$30'],['QuickBooks API (writes are free)','$0'],...(g>1?[['Extra capacity at '+g+'× volume','~'+fmt(15*(g-1))]]:[])];note='Retool, ClickUp and the Zapier bridge retire. Portal starts on Airtable Portals; a custom portal is an option if logins grow into the hundreds.'}
+  document.getElementById('costBig').textContent=big+' / mo';
+  document.getElementById('costRows').innerHTML=rows.map(r=>`<div class="row"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
+  document.getElementById('costNote').textContent=note;
+}
+
+function load(key){
+  sysKey=S[key]?key:'today';sys=S[sysKey];sys.broken={};sys.q={};
+  cans=[];stats={orders:0,ok:0,dups:0,missing:0,fires:0,tasks:0,tolls:0,clash:0,blocked:0,retries:0,issues:0,back:0};
+  clock=0;spawnT={};pile=0;records=sysKey==='plan'?60000:0;nextBreak=4+Math.random()*3;tick=[];
+  document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.s===sysKey));
+  document.getElementById('lineTitle').textContent=sys.title;
+  document.getElementById('exTitle').textContent=sys.exTitle;
+  document.getElementById('exHow').textContent=sys.exHow;
+  document.getElementById('exListT').textContent=sysKey==='proposal'?'Why it holds up':'What to watch for';
+  document.getElementById('exList').innerHTML=sys.list.map(x=>`<li>${x}</li>`).join('');
+  draw();renderScore();renderCost();
+  document.getElementById('ticker').textContent=sysKey==='proposal'?'Hub is listening. Try flipping on “bad day”.':'Line running. Keep an eye on the magenta.';
+}
+
+let last=performance.now(),acc=0;
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(playing){step(dt);acc+=dt;if(acc>.25){acc=0;renderScore()}}
+  requestAnimationFrame(frame);
+}
+
+/* ---------- controls ---------- */
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{if(location.hash!=='#'+t.dataset.s)history.replaceState(null,'','#'+t.dataset.s);load(t.dataset.s)}));
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(S[h])load(h)});
+const playB=document.getElementById('play');
+function setPlay(p){playing=p;playB.textContent=p?'Pause':'Play';playB.setAttribute('aria-pressed',p);document.getElementById('floor').classList.toggle('paused',!p)}
+playB.addEventListener('click',()=>setPlay(!playing));
+const badB=document.getElementById('bad');
+badB.addEventListener('click',()=>{bad=!bad;badB.textContent='Bad day: '+(bad?'on':'off');badB.classList.toggle('on',bad);badB.setAttribute('aria-pressed',bad);say(bad?'Bad day on: QuickBooks is slow and moody.':'Bad day off. Sunshine.',bad)});
+const volI=document.getElementById('vol');
+volI.addEventListener('input',()=>{vol=+volI.value;document.getElementById('volv').textContent=vol+'×';renderCost()});
+document.getElementById('reset').addEventListener('click',()=>load(sysKey));
+
+/* ---------- Black Friday countdown ---------- */
+const end=Date.UTC(2026,11,1,5,0,0);const cd=document.getElementById('cd');
+function count(){const ms=end-Date.now();if(ms<=0){cd.textContent='Sale extended, because we like you';return}
+ const d=Math.floor(ms/864e5),h=Math.floor(ms/36e5)%24,m=Math.floor(ms/6e4)%60,s=Math.floor(ms/1e3)%60;
+ cd.textContent=`Ends Cyber Monday · ${d}d ${h}h ${m}m ${String(s).padStart(2,'0')}s`}
+count();setInterval(count,1000);
+
+load(location.hash.slice(1)||'today');
+if(reduce)setPlay(false);
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
